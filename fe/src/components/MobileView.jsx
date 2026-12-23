@@ -3,6 +3,7 @@ import { Globe as GlobeIcon, Map as MapIcon, Plane, Plus, X } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { CountryIcon } from "@/components/CountryIcon";
 import { Globe } from "@/components/Globe";
+import { Landmark } from "@/components/Landmark";
 import { Sheet, HALF } from "@/components/Sheet";
 import { Timeline } from "@/components/Timeline";
 import { CountryTrips, TravelList } from "@/components/TravelRows";
@@ -84,20 +85,27 @@ export function MobileView({ travels, canShowFlights, actions }) {
 function CountryDetails({ entry, actions, onClose }) {
   const { country, stay } = entry;
   return (
-    <aside aria-label={country.name} className="absolute inset-0 overflow-y-auto overscroll-contain bg-background px-5 pb-5">
-      <div className="flex items-center gap-3">
-        <CountryIcon code={country.code} stay={stay} />
-        <h2 className="flex-1 min-w-0 font-display font-extrabold text-3xl leading-none tracking-tight">{country.name}</h2>
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={onClose}
-          className="shrink-0 h-11 w-11 -mr-3 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-foreground"
-        >
-          <X className="h-5 w-5" />
-        </button>
+    <aside aria-label={country.name} className="[container-type:size] absolute inset-0 bg-background">
+      {/* Stays behind the trips while they scroll. Hidden when the sheet is nearly closed. */}
+      <Landmark
+        code={country.code}
+        className="hidden [@container(min-height:200px)]:block absolute inset-x-0 bottom-[calc(1.75rem+env(safe-area-inset-bottom))] mx-auto w-[min(76%,320px)] h-[min(250px,100%-6.5rem)] border-b-2 border-current text-[#E9E9E9]"
+      />
+      <div className="relative h-full overflow-y-auto overscroll-contain px-5 pb-5">
+        <div className="flex items-center gap-3">
+          <CountryIcon code={country.code} stay={stay} />
+          <h2 className="flex-1 min-w-0 font-display font-extrabold text-3xl leading-none tracking-tight">{country.name}</h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="shrink-0 h-11 w-11 -mr-3 flex items-center justify-center focus-visible:outline-2 focus-visible:outline-foreground"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <CountryTrips seeThrough entry={entry} actions={actions} />
       </div>
-      <CountryTrips entry={entry} actions={actions} />
     </aside>
   );
 }

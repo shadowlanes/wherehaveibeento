@@ -42,8 +42,8 @@ export function TravelList({ travels, actions }) {
   );
 }
 
-/** A country's trips, with buttons to change them. */
-export function CountryTrips({ entry: { country, trips }, actions }) {
+/** A country's trips, with buttons to change them. `seeThrough` lets a landmark behind them show through the button. */
+export function CountryTrips({ entry: { country, trips }, actions, seeThrough }) {
   return (
     <>
       <ul className="mt-3">
@@ -64,7 +64,11 @@ export function CountryTrips({ entry: { country, trips }, actions }) {
         ))}
       </ul>
       {actions && (
-        <Button variant="secondary" className="w-full mt-2" onClick={() => actions.addTrip(country.code)}>
+        <Button
+          variant="secondary"
+          className={`w-full mt-2 ${seeThrough ? "bg-foreground/5 hover:bg-foreground/10" : ""}`}
+          onClick={() => actions.addTrip(country.code)}
+        >
           Add another trip here
         </Button>
       )}
