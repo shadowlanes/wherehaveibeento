@@ -305,3 +305,20 @@ test("nothing is wider than the screen", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test("countries made of tiny islands still get a visible shape", async ({ page, api }) => {
+  const names = { MV: "Maldives", SC: "Seychelles", KI: "Kiribati", MU: "Mauritius", CK: "Cook Islands", TO: "Tonga" };
+  api.trips = Object.keys(names).map((country_code, i) => ({
+    id: `i${i}`, country_code, start_date: "2024-03-01", end_date: "2024-03-09", places: null, stay_type: "trip",
+  }));
+  await page.goto("/");
+  for (const name of Object.values(names)) {
+    // How much of the 40 by 40 icon is filled in.
+    const filled = await countryRow(page, name).locator("svg path").evaluate((path) => {
+      let count = 0;
+      for (let x = 0.25; x < 40; x += 0.5) for (let y = 0.25; y < 40; y += 0.5) count += path.isPointInFill(new DOMPoint(x, y));
+      return count / 4;
+    });
+    expect(filled, name).toBeGreaterThan(20);
+  }
+});

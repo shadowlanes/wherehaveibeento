@@ -35,7 +35,10 @@ export const countryByCode = new Map(countries.map((country) => [country.code, c
 
 const silhouettes = new Map();
 
+const circle = (x, y, r) => `M${(x - r).toFixed(1)} ${y.toFixed(1)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+
 // The country's outline as an SVG path in a 40 by 40 box. Far-away territories are left out.
+// Island chains such as the Maldives would shrink to specks, so their islands become dots.
 export function silhouette(code) {
   if (silhouettes.has(code)) return silhouettes.get(code);
   const country = countryByCode.get(code);
@@ -54,10 +57,24 @@ export function silhouette(code) {
     const ys = all.map(([, lat]) => -lat);
     const [left, top] = [Math.min(...xs), Math.min(...ys)];
     const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
-    const scale = 36 / Math.max(width, height);
-    const place = ([lng, lat]) =>
-      `${((lng * squash - left) * scale + (40 - width * scale) / 2).toFixed(1)} ${((-lat - top) * scale + (40 - height * scale) / 2).toFixed(1)}`;
-    path = near.map((shape) => `M${shape.points.map(place).join("L")}Z`).join("");
+    const longest = Math.max(width, height);
+    const land = near.reduce((sum, shape) => sum + shape.area, 0) * squash;
+    const specks = land * (36 / longest) ** 2 < 15; // Out of 1600
+    const scale = (specks ? 34 : 36) / longest; // Leaves room for the dots at the edges
+    const place = ([lng, lat]) => [
+      (lng * squash - left) * scale + (40 - width * scale) / 2,
+      (-lat - top) * scale + (40 - height * scale) / 2,
+    ];
+    const draw = (shape) => {
+      const points = shape.points.map(place);
+      if (specks) {
+        const [xRange, yRange] = [0, 1].map((axis) => [Math.min, Math.max].map((limit) => limit(...points.map((point) => point[axis]))));
+        const r = Number((1.5 + 1.3 * Math.sqrt(shape.area / country.area)).toFixed(1));
+        if (Math.max(xRange[1] - xRange[0], yRange[1] - yRange[0]) < 2 * r) return circle((xRange[0] + xRange[1]) / 2, (yRange[0] + yRange[1]) / 2, r);
+      }
+      return `M${points.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}Z`;
+    };
+    path = near.map(draw).join("");
   }
   silhouettes.set(code, path);
   return path;
