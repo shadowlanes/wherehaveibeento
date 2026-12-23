@@ -19,7 +19,7 @@ The structure, environment variable names and Dockerfile mirror the sibling proj
 - **Versions**: use the latest major of every dependency. Prisma stays on 7 until Better Auth's adapter supports 8.
 
 ## Design
-White page, near-black `#111111` text, one red `#D6000E` accent, `#F2F2F2` fills. Inter, with heavy, tight Inter Tight headings. Square corners, a thick black header rule, thin row dividers and boxed country codes. No gradients, shadows or extra colours. Red means visited and black means lived there.
+White page, near-black `#111111` text, one red `#D6000E` accent, `#F2F2F2` fills. Inter, with heavy, tight Inter Tight headings. Square corners, a thick black header rule, thin row dividers and boxed country codes. No gradients, shadows or extra colours. Red means visited and black means lived there. The globe has no outline, because country borders make one look uneven.
 
 ## Before finishing a change
 - `fe/`: `npm run lint && npm test`

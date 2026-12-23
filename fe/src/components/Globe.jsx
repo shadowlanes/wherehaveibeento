@@ -8,25 +8,36 @@ const FADE = {
   maskComposite: "intersect",
 };
 
-export function Globe({ visited, selected = null, flights, flat = false, inset = 0, onPick, className }) {
+/**
+ * With `spin` the globe turns by itself, starting from longitude `from`, and reports its
+ * longitude to `onSpin`. It stays still for people who prefer reduced motion.
+ */
+export function Globe({ visited, selected = null, flights, flat = false, inset = 0, spin = false, from, onSpin, onPick, className }) {
   const canvasRef = useRef(null);
   const globeRef = useRef(null);
   const dragRef = useRef(null);
+  const fromRef = useRef(from);
 
   useEffect(() => {
-    const globe = new GlobeRenderer(canvasRef.current);
+    const globe = new GlobeRenderer(canvasRef.current, fromRef.current);
     globeRef.current = globe;
     const observer = new ResizeObserver(() => globe.resize());
     observer.observe(canvasRef.current);
+    const watcher = new IntersectionObserver(([entry]) => {
+      globe.onScreen = entry.isIntersecting;
+      globe.start();
+    });
+    watcher.observe(canvasRef.current);
     return () => {
+      watcher.disconnect();
       observer.disconnect();
       globe.destroy();
     };
   }, []);
 
   useEffect(() => {
-    globeRef.current.update({ visited, selected, flights: flights ?? [], flat, inset });
-  }, [visited, selected, flights, flat, inset]);
+    globeRef.current.update({ visited, selected, flights: flights ?? [], flat, inset, spin, onSpin });
+  }, [visited, selected, flights, flat, inset, spin, onSpin]);
 
   useEffect(() => {
     if (selected) globeRef.current.flyTo(selected);
@@ -41,6 +52,7 @@ export function Globe({ visited, selected = null, flights, flat = false, inset =
   const handleDown = (event) => {
     const { lng, lat } = globeRef.current.view;
     dragRef.current = { x: event.clientX, y: event.clientY, lng, lat, moved: false };
+    globeRef.current.held = true;
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
@@ -55,9 +67,15 @@ export function Globe({ visited, selected = null, flights, flat = false, inset =
     if (drag.moved && !flat) globeRef.current.rotate(drag.lng - dx * 0.25, drag.lat + dy * 0.25);
   };
 
+  const release = () => {
+    dragRef.current = null;
+    globeRef.current.held = false;
+    globeRef.current.start();
+  };
+
   const handleUp = (event) => {
     const drag = dragRef.current;
-    dragRef.current = null;
+    release();
     if (!drag || drag.moved || !onPick) return;
     const code = at(event);
     if (code) onPick(code);
@@ -73,9 +91,7 @@ export function Globe({ visited, selected = null, flights, flat = false, inset =
       onPointerDown={handleDown}
       onPointerMove={handleMove}
       onPointerUp={handleUp}
-      onPointerCancel={() => {
-        dragRef.current = null;
-      }}
+      onPointerCancel={release}
     />
   );
 }
