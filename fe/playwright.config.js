@@ -16,7 +16,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
+    { name: "desktop", testIgnore: "mobile.spec.js", use: { viewport: { width: 1280, height: 800 } } },
     { name: "phone", testIgnore: "borders.spec.js", use: { ...devices["Pixel 7"], channel: "chrome" } },
   ],
   // Tests the production build. The API is faked in tests/fakeApi.js.

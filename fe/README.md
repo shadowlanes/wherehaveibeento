@@ -29,14 +29,17 @@ Vite + React (JSX) single-page app with Tailwind CSS v4 and Shadcn/UI.
 - `npm test -- -g "timeline"`: run tests by name
 - `npx playwright show-report`: open the last report, with screenshots of failures
 
-When you change what the app does, update `tests/dashboard.spec.js` or `tests/public.spec.js`. `tests/borders.spec.js` keeps India's borders correct.
+When you change what the app does, update `tests/dashboard.spec.js` or `tests/public.spec.js`. `tests/mobile.spec.js` covers the phone layout, and `tests/borders.spec.js` keeps India's borders correct.
 
 ## Layout
 - `src/App.jsx`: picks the page; `/u/:handle` opens a public profile
 - `src/components/Landing.jsx`: landing page and Google sign-in, with example trips from `src/data/sampleTrips.js`
 - `src/components/Dashboard.jsx`: loads and saves the signed-in user's data
 - `src/components/PublicProfile.jsx`: read-only page for visitors
-- `src/components/TravelView.jsx`: globe, country and flight lists, and timeline, shared by both pages
+- `src/components/TravelView.jsx`: globe, country and flight lists, and timeline, shared by both pages. It picks a layout by screen width:
+  - `DesktopView.jsx`: 1024 pixels and wider
+  - `MobileView.jsx`, `Sheet.jsx`, `MobileHeader.jsx`: anything narrower
+  - `src/utils/useTravels.js`, `src/components/TravelRows.jsx`: the state and rows both layouts share. Put behaviour here, not in a layout.
 - `src/components/Globe.jsx`, `src/utils/globeRenderer.js`: the canvas globe and its drawing code
 - `src/components/TripModal.jsx`, `FlightModal.jsx`, `ShareModal.jsx`: forms
 

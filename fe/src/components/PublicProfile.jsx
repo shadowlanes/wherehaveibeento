@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Page } from "@/components/Page";
 import { Loading, Problem } from "@/components/Status";
 import { TravelView } from "@/components/TravelView";
 import { Wordmark } from "@/components/Wordmark";
@@ -35,7 +36,7 @@ export function PublicProfile({ handle }) {
 
   if (!profile && !error) return <Loading />;
   return (
-    <div className="min-h-dvh lg:h-dvh lg:min-h-[680px] flex flex-col px-5 sm:px-10">
+    <Page>
       <header className="max-w-[1500px] w-full mx-auto py-3.5 border-b-4 border-foreground flex items-center justify-between gap-4">
         <Wordmark />
         <Button asChild><a href="/">Make your own</a></Button>
@@ -47,6 +48,6 @@ export function PublicProfile({ handle }) {
       ) : (
         <Problem title="This map didn’t load" message={error.message} onRetry={() => window.location.reload()} />
       )}
-    </div>
+    </Page>
   );
 }

@@ -3,6 +3,8 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DeleteConfirmModal } from "@/components/DeleteConfirmModal";
 import { FlightModal } from "@/components/FlightModal";
+import { MobileHeader } from "@/components/MobileHeader";
+import { Page } from "@/components/Page";
 import { ShareModal } from "@/components/ShareModal";
 import { Loading, Problem } from "@/components/Status";
 import { TravelView } from "@/components/TravelView";
@@ -10,6 +12,7 @@ import { TripModal } from "@/components/TripModal";
 import { Wordmark } from "@/components/Wordmark";
 import { api } from "@/lib/api";
 import { countryByCode } from "@/utils/countries";
+import { useIsDesktop } from "@/utils/useMediaQuery";
 
 const toTrip = ({ start_date, end_date, ...trip }) => ({ ...trip, start: start_date, end: end_date });
 const toFlight = ({ flight_date, ...flight }) => ({ ...flight, date: flight_date });
@@ -24,6 +27,7 @@ export function Dashboard({ user, onSignOut }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [modal, setModal] = useState(null); // { type, item }
+  const desktop = useIsDesktop();
 
   const refresh = useCallback(async () => {
     setData(await loadAll());
@@ -81,21 +85,26 @@ export function Dashboard({ user, onSignOut }) {
 
   if (!data && !error) return <Loading />;
   const closeModal = () => setModal(null);
+  const share = () => setModal({ type: "share" });
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:min-h-[680px] flex flex-col px-5 sm:px-10">
-      <header className="max-w-[1500px] w-full mx-auto py-3.5 border-b-4 border-foreground flex items-center justify-between gap-x-4 gap-y-2 flex-wrap">
-        <Wordmark />
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button type="button" onClick={onSignOut} className="h-11 px-1 text-sm underline underline-offset-4">Sign out</button>
-          {data && (
-            <>
-              <Button variant="outline" onClick={() => setModal({ type: "share" })}>Share</Button>
-              <Button onClick={() => actions.addTrip()}><Plus /> Add trip</Button>
-            </>
-          )}
-        </div>
-      </header>
+    <Page>
+      {desktop ? (
+        <header className="max-w-[1500px] w-full mx-auto py-3.5 border-b-4 border-foreground flex items-center justify-between gap-4">
+          <Wordmark />
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={onSignOut} className="h-11 px-1 text-sm underline underline-offset-4">Sign out</button>
+            {data && (
+              <>
+                <Button variant="outline" onClick={share}>Share</Button>
+                <Button onClick={() => actions.addTrip()}><Plus /> Add trip</Button>
+              </>
+            )}
+          </div>
+        </header>
+      ) : (
+        <MobileHeader onShare={data && share} onAddTrip={data && (() => actions.addTrip())} onSignOut={onSignOut} />
+      )}
 
       {notice && (
         <p role="alert" className="max-w-[1500px] w-full mx-auto mt-3 bg-muted px-3 py-2 text-sm font-semibold">{notice}</p>
@@ -126,6 +135,6 @@ export function Dashboard({ user, onSignOut }) {
           onConfirm={() => remove(`/flights/${modal.item.id}`)}
         />
       )}
-    </div>
+    </Page>
   );
 }

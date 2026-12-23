@@ -12,8 +12,9 @@ test("signed-out visitors see the landing page and can start Google sign-in", as
   await expect.poll(() => api.requests.find(({ path }) => path === "/auth/sign-in/social")?.body.provider).toBe("google");
 });
 
-test("signing out returns to the landing page", async ({ page }) => {
+test("signing out returns to the landing page", async ({ page, isMobile }) => {
   await page.goto("/");
+  if (isMobile) await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Continue with Google" }).first()).toBeVisible();
 });
@@ -134,12 +135,12 @@ test("closing a country goes back to the zoom from before", async ({ page }) => 
   const zoomOut = page.getByRole("button", { name: "Zoom out" });
   await countryRow(page, "Georgia").click();
   await expect(zoomOut).toBeEnabled();
-  await countryRow(page, "Georgia").click();
+  await page.getByRole("button", { name: "Close" }).click();
   await expect(zoomOut).toBeDisabled();
 
   await page.getByRole("button", { name: "Zoom in" }).click();
   await countryRow(page, "Georgia").click();
-  await countryRow(page, "Georgia").click();
+  await page.getByRole("button", { name: "Close" }).click();
   await expect(zoomOut).toBeEnabled();
 });
 
@@ -154,7 +155,7 @@ test("the wheel zooms the map unless the page needs it to scroll", async ({ page
   await page.mouse.wheel(0, 200);
   await expect(zoomOut).toBeDisabled();
 
-  await page.setViewportSize({ width: 800, height: 600 });
+  await page.setViewportSize({ width: 1100, height: 600 });
   await page.getByRole("img", { name: /^Globe/ }).hover();
   await page.mouse.wheel(0, 100);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
