@@ -73,6 +73,113 @@ test("switching between the globe and the flat map", async ({ page }) => {
   await expect(page.getByRole("img", { name: /^Globe with 4 visited/ })).toBeVisible();
 });
 
+const redPixels = (page) =>
+  page.getByRole("img", { name: /visited countries highlighted/ }).evaluate((canvas) => {
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+    let red = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 180 && data[i + 1] < 40 && data[i + 3] > 200) red++;
+    return red;
+  });
+const picture = (page) =>
+  page.getByRole("img", { name: /visited countries highlighted/ }).evaluate((canvas) => canvas.toDataURL());
+
+for (const view of ["globe", "flat map"]) {
+  test(`zooming the ${view} in and out with the buttons`, async ({ page }) => {
+    await page.goto("/");
+    await expect(heading(page)).toContainText("4 countries");
+    if (view === "flat map") await page.getByRole("button", { name: "Flat map" }).click();
+    const [zoomIn, zoomOut] = ["Zoom in", "Zoom out"].map((name) => page.getByRole("button", { name }));
+    await expect(zoomOut).toBeDisabled();
+    await expect.poll(() => redPixels(page)).toBeGreaterThan(0);
+    const before = await redPixels(page);
+
+    await zoomIn.click();
+    await expect.poll(() => redPixels(page)).toBeGreaterThan(before * 1.5);
+    for (let i = 0; i < 3; i++) await zoomIn.click();
+    await expect(zoomIn).toBeDisabled();
+    for (let i = 0; i < 4; i++) await zoomOut.click();
+    await expect(zoomOut).toBeDisabled();
+    // Chrome smooths edges slightly differently once a canvas has been read a few times.
+    await expect.poll(async () => Math.abs((await redPixels(page)) / before - 1)).toBeLessThan(0.02);
+  });
+}
+
+test("the flat map can be dragged once zoomed in", async ({ page }) => {
+  await page.goto("/");
+  await expect(heading(page)).toContainText("4 countries");
+  await page.getByRole("button", { name: "Flat map" }).click();
+  const box = await page.getByRole("img", { name: /^Map/ }).boundingBox();
+  const drag = async () => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 80, box.y + box.height / 2 - 40, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+  };
+  await page.waitForTimeout(100);
+  const whole = await picture(page);
+  await drag();
+  expect(await picture(page)).toBe(whole);
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(100);
+  const zoomed = await picture(page);
+  await drag();
+  expect(await picture(page)).not.toBe(zoomed);
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+});
+
+test("closing a country goes back to the zoom from before", async ({ page }) => {
+  await page.goto("/");
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  await countryRow(page, "Georgia").click();
+  await expect(zoomOut).toBeEnabled();
+  await countryRow(page, "Georgia").click();
+  await expect(zoomOut).toBeDisabled();
+
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await countryRow(page, "Georgia").click();
+  await countryRow(page, "Georgia").click();
+  await expect(zoomOut).toBeEnabled();
+});
+
+test("the wheel zooms the map unless the page needs it to scroll", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Phones have no wheel");
+  await page.goto("/");
+  await expect(heading(page)).toContainText("4 countries");
+  const zoomOut = page.getByRole("button", { name: "Zoom out" });
+  await page.getByRole("img", { name: /^Globe/ }).hover();
+  await page.mouse.wheel(0, -100);
+  await expect(zoomOut).toBeEnabled();
+  await page.mouse.wheel(0, 200);
+  await expect(zoomOut).toBeDisabled();
+
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.getByRole("img", { name: /^Globe/ }).hover();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect(zoomOut).toBeDisabled();
+});
+
+test("pinching zooms the map without opening a country", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Needs a touch screen");
+  await page.goto("/");
+  await expect(heading(page)).toContainText("4 countries");
+  const box = await page.getByRole("img", { name: /^Globe/ }).boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, gap) =>
+    client.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: gap ? [{ x: x - gap, y, id: 0 }, { x: x + gap, y, id: 1 }] : [],
+    });
+  await touch("touchStart", 30);
+  for (const gap of [45, 60, 80]) await touch("touchMove", gap);
+  await touch("touchEnd");
+  await expect(page.getByRole("button", { name: "Zoom out" })).toBeEnabled();
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+});
+
 test("adding a trip with a flight", async ({ page, api }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Add trip" }).click();

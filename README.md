@@ -2,7 +2,7 @@
 
 Track the countries you've been to and the flights you've taken, see them on a globe, and share your map with a link.
 
-- **Your map**: a globe (or flat map) with visited countries raised in red and places you've lived in black. Click a country for its trips, or replay your travels year by year.
+- **Your map**: a globe (or flat map) with visited countries raised in red and places you've lived in black. Zoom with the buttons, the mouse wheel or a pinch, click a country for its trips, or replay your travels year by year.
 - **Trips**: country, first and last day, and optional places and flights.
 - **Flights**: a secondary layer, hidden until you switch it on.
 - **Sharing**: profiles are private by default. A public profile lives at `/u/your-handle`. Visitors can't edit, and see months instead of exact dates.
