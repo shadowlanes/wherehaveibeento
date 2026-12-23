@@ -162,6 +162,9 @@ test("a new Google sign-in receives waiting history", async () => {
     const user = await prisma.user.findUniqueOrThrow({ where: { email }, include: { flights: true, trips: true, sessions: true } });
     assert.equal(user.sessions.length, 1);
     assert.equal(user.flights.length, 55);
+    const countries = new Set(user.trips.map((trip) => trip.country_code));
+    assert.equal(countries.size, 19);
+    assert.ok(!countries.has("BH"), "easita has not been to Bahrain");
     assert.equal(user.is_public, false);
     await prisma.user.delete({ where: { id: user.id } });
 });

@@ -61,7 +61,7 @@ The JSON files from the previous version are in `be/data/legacy/` and are part o
 npm run import-history -- <dataset> <email>
 ```
 
-`<dataset>` is `sd`, `easita`, `anjani`, `bala` or `alex`. The history is stored against that email, and its owner receives it once, the next time they sign in with Google. `easita` has flights only; `anjani`, `bala` and `alex` have countries only.
+`<dataset>` is `sd`, `easita`, `anjani`, `bala` or `alex`. The history is stored against that email, and its owner receives it once, the next time they sign in with Google. `sd` and `easita` have countries and flights; `anjani`, `bala` and `alex` have countries only.
 
 ## Data sources
 - Country borders: [Natural Earth](https://github.com/nvkelso/natural-earth-vector), India-view edition (public domain)
