@@ -1,34 +1,68 @@
-# Where Have I Been To 🗺️
+# travelog
 
-A travel visualization web app that displays your flight history and country visits on an interactive map.
+Track the countries you've been to and the flights you've taken, see them on a globe, and share your map with a link.
 
-## Quick Start
+- **Your map**: a globe (or flat map) with visited countries raised in red and places you've lived in black. Click a country for its trips, or replay your travels year by year.
+- **Trips**: country, first and last day, and optional places and flights.
+- **Flights**: a secondary layer, hidden until you switch it on.
+- **Sharing**: profiles are private by default. A public profile lives at `/u/your-handle`. Visitors can't edit, and see months instead of exact dates.
 
-```bash
-cd src/fe
-npm install
-npm run dev
+## Stack
+- **Backend (`be/`)**: Express, TypeScript, Prisma (PostgreSQL), Better Auth with Google sign-in.
+- **Frontend (`fe/`)**: Vite, React (JSX), Tailwind CSS v4, Shadcn/UI. The globe is drawn on a canvas without a map library.
+
+## Local development
+
+### Prerequisites
+- Node.js 24
+- PostgreSQL with a database named `travelog_db`
+- Google OAuth credentials from Google Cloud Console, with `http://localhost:3001/api/auth/callback/google` as an authorized redirect URI
+
+### Setup
+1. **Backend**: in `be/`, copy `.env.example` to `.env` and fill it in. Then run `npm install`, `npm run migrate`, and `npm run dev`. It serves on port 3001.
+2. **Frontend**: in `fe/`, run `npm install` and `npm run dev`. It serves on port 8100.
+
+See `be/README.md` and `fe/README.md` for details.
+
+### Checks
+- `fe/`: `npm run lint` and `npm test` (Playwright, with a fake API, so no backend is needed)
+- `be/`: `npm run build` and `npm test` (needs a throwaway local database)
+- Both: `npx knip` reports unused files, exports and dependencies
+
+## Deployment
+
+| | Address | How |
+|---|---|---|
+| Frontend | `https://travelog.shadowlanes.com` | Static site from `fe/`: build with `npm run build`, serve `dist/` |
+| Backend | `https://api.travelog.shadowlanes.com` | Coolify, from `be/Dockerfile`, port 3001, health check `/api/health` |
+
+**Backend variables** (all in `be/.env.example`):
+
+```
+DATABASE_URL=postgresql://<user>:<password>@<host>:5432/travelog_db?schema=public
+FRONTEND_URL=https://travelog.shadowlanes.com
+BETTER_AUTH_URL=https://api.travelog.shadowlanes.com
+BETTER_AUTH_SECRET=<openssl rand -base64 32>
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
 ```
 
-Visit: `http://localhost:8100?user=sd`
+**Frontend variable**, set when building: `VITE_API_URL=https://api.travelog.shadowlanes.com`
 
-## Features
+- In Google Cloud Console, add `https://api.travelog.shadowlanes.com/api/auth/callback/google` as an authorized redirect URI.
+- Unknown paths must serve `index.html`, or `/u/...` links return 404. `fe/public/_redirects` does this on Cloudflare Pages. On a Coolify static site, turn on the single-page app option.
+- Migrations run each time the backend container starts.
 
-- **Interactive Map**: View airports visited and flight routes on a Leaflet map
-- **Country Visits**: See all countries you've traveled to with visit details
-- **Toggle Views**: Switch between airports, visits, or both
-- **Travel Stats**: Track total flights, unique airports, and countries visited
+## Importing old travel history
 
-## Structure
+The JSON files from the previous version are in `be/data/legacy/` and are part of the backend image. In the backend container's terminal, run:
 
-- `fe/` - React frontend (Vite + Tailwind + Shadcn)
-- `be/` - Backend (coming soon)
-- `src/admin/` - Data management interface
+```bash
+npm run import-history -- <dataset> <email>
+```
 
-## Usage
+`<dataset>` is `sd`, `easita`, `anjani`, `bala` or `alex`. The history is stored against that email, and its owner receives it once, the next time they sign in with Google. `easita` has flights only; `anjani`, `bala` and `alex` have countries only.
 
-Access different users via query parameter: `?user={username}`
-
-Available users: `sd`, `easita`, `shom`, `alex`, `anjani`, `bala`
-
-See [AGENTS.md](AGENTS.md) for detailed documentation.
+## Data sources
+- Country borders: [Natural Earth](https://github.com/nvkelso/natural-earth-vector), India-view edition (public domain)
+- Airports: [OurAirports](https://ourairports.com/data/) (public domain)
