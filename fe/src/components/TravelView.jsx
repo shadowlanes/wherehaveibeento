@@ -144,6 +144,7 @@ export function TravelView({ who, trips, flights, canShowFlights = true, actions
           flat={flat}
           inset={picked ? 360 : 0}
           onPick={setSelected}
+          zoomable
           className="absolute inset-0 h-full w-full"
         />
         {picked && (

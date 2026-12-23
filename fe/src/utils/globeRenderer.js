@@ -2,11 +2,26 @@ import { countries, countryByCode, toVector } from "@/utils/countries";
 
 const RAD = Math.PI / 180;
 const HOME = { lng: 60, lat: 20, zoom: 1 };
+const FLAT = { lng: 8, lat: 14, width: 350, height: 150 }; // The flat map's middle and size in degrees
+const CLOSE = 1.6; // Zoom when a country is selected
+export const MAX_ZOOM = CLOSE ** 4;
 const SPIN = 12; // Degrees a second
 const COLORS = { sea: "#EEEEEE", land: "#C9C9C9", ink: "#111111", trip: "#D6000E", tripSide: "#8F0009", staySide: "#5E5E5E" };
 const PIN_AREA = 1.5; // Countries smaller than this (in square degrees) are drawn as pins.
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+/** The same longitude, within half a turn of the flat map's middle. */
+const wrap = (lng) => ((((lng - FLAT.lng + 180) % 360) + 360) % 360) - 180 + FLAT.lng;
+
+/** Where the flat map is centred: in the middle when zoomed out, and never off the map. */
+function flatCenter({ lng, lat, zoom }) {
+  const reach = clamp((zoom - 1) / (CLOSE - 1), 0, 1) / 2;
+  return {
+    lng: clamp(lng, FLAT.lng - FLAT.width * reach, FLAT.lng + FLAT.width * reach),
+    lat: clamp(lat, FLAT.lat - FLAT.height * reach, FLAT.lat + FLAT.height * reach),
+  };
+}
 
 /** Draws the globe (or flat map) on a canvas and eases it between states. */
 export class GlobeRenderer {
@@ -16,6 +31,7 @@ export class GlobeRenderer {
     this.motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.view = { ...HOME, lng, flat: 0, shift: 0 };
     this.target = { ...this.view };
+    this.zoom = 1; // The zoom to go back to when no country is selected
     this.rise = new Map(); // country code -> how far it is raised
     this.hits = [];
     this.state = { visited: new Map(), selected: null, flights: [], inset: 0, spin: false };
@@ -24,7 +40,12 @@ export class GlobeRenderer {
   }
 
   update(state) {
+    const wasFlat = this.state.flat;
     this.state = { ...this.state, ...state };
+    if (this.state.flat && !wasFlat) {
+      this.view.lng = wrap(this.view.lng);
+      this.target.lng = wrap(this.target.lng);
+    } else if (wasFlat && !this.state.flat) this.target.lat = clamp(this.target.lat, -75, 75);
     this.target.flat = this.state.flat ? 1 : 0;
     this.fitInset();
     this.start();
@@ -50,22 +71,66 @@ export class GlobeRenderer {
     const country = countryByCode.get(code);
     if (!country) return;
     const [lng, lat] = country.center;
-    // Take the short way round.
-    const turn = ((((lng - this.view.lng) % 360) + 540) % 360) - 180;
-    Object.assign(this.target, { lng: this.view.lng + turn, lat: clamp(lat, -60, 60), zoom: 1.6 });
+    // Take the short way round the globe. The flat map has edges, so go straight there.
+    const turn = this.state.flat ? lng - this.view.lng : ((((lng - this.view.lng) % 360) + 540) % 360) - 180;
+    Object.assign(this.target, { lng: this.view.lng + turn, lat: clamp(lat, -60, 60) });
+    this.setZoom(Math.max(CLOSE, this.zoom));
+  }
+
+  /** Undoes the zooming in done by flyTo. */
+  flyBack() {
+    if (this.zoom === 1) this.target.lat = clamp(this.view.lat, -25, 35);
+    this.setZoom(this.zoom);
+  }
+
+  setZoom(zoom) {
+    this.target.zoom = zoom;
+    this.state.onZoom?.(zoom);
     this.start();
   }
 
-  zoomOut() {
-    Object.assign(this.target, { zoom: 1, lat: clamp(this.view.lat, -25, 35) });
+  /** Zooms in on the middle of the map. */
+  zoomBy(factor) {
+    if (this.state.flat) Object.assign(this.target, flatCenter(this.target));
+    const zoom = this.target.zoom * factor;
+    // Rounding errors shouldn't leave it just short of either end.
+    this.zoom = zoom < 1.001 ? 1 : zoom > MAX_ZOOM - 0.001 ? MAX_ZOOM : zoom;
+    this.setZoom(this.zoom);
+  }
+
+  /** Zooms straight away, as when pinching. The flat map keeps the place at x, y where it is. */
+  zoomAt(factor, x, y) {
+    const { target } = this;
+    const before = target.zoom;
+    this.zoomBy(factor);
+    if (this.state.flat) {
+      const moved = (1 / before - 1 / target.zoom) / this.flatScale(target);
+      target.lng += (x - (this.width / 2 - target.shift)) * moved;
+      target.lat -= ((y - this.height / 2) * moved) / 1.1;
+    }
+    const { lng, lat, zoom } = target;
+    Object.assign(this.view, { lng, lat, zoom });
+  }
+
+  /** Moves the map by this many pixels straight away, as when dragging. */
+  pan(dx, dy) {
+    const { view, target } = this;
+    if (this.state.flat) {
+      const scale = this.flatScale(view) * view.zoom;
+      const { lng, lat } = flatCenter(view);
+      Object.assign(view, flatCenter({ lng: lng - dx / scale, lat: lat + dy / scale / 1.1, zoom: view.zoom }));
+    } else {
+      view.lng -= (dx * 0.25) / view.zoom;
+      view.lat = clamp(view.lat + (dy * 0.25) / view.zoom, -75, 75);
+    }
+    target.lng = view.lng;
+    target.lat = view.lat;
     this.start();
   }
 
-  /** Turn the globe straight away, as when dragging. */
-  rotate(lng, lat) {
-    this.view.lng = this.target.lng = lng;
-    this.view.lat = this.target.lat = clamp(lat, -75, 75);
-    this.start();
+  /** Pixels per degree on the flat map before zooming. */
+  flatScale({ shift }) {
+    return Math.min((this.width - shift * 2) / FLAT.width, this.height / 165);
   }
 
   start() {
@@ -114,15 +179,16 @@ export class GlobeRenderer {
     const usable = width - view.shift * 2;
     const cx = usable / 2;
     const cy = height / 2;
-    const radius = Math.min(usable, height) * 0.45 * (1 + (view.zoom - 1) * (1 - flat));
+    const grown = 1 + (view.zoom - 1) * (1 - flat);
+    const radius = Math.min(usable, height) * 0.45 * grown;
+    const steady = Math.min(1, CLOSE / grown); // Keeps raised countries from towering when zoomed in
     const [sinLng, cosLng] = [Math.sin(view.lng * RAD), Math.cos(view.lng * RAD)];
     const [sinLat, cosLat] = [Math.sin(view.lat * RAD), Math.cos(view.lat * RAD)];
-    const zoomed = clamp((view.zoom - 1) / 0.6, 0, 1);
-    const flatScale = Math.min(usable / 350, height / 165) * (1 + zoomed * 0.7);
-    const flatLng = 8 + (view.lng - 8) * zoomed;
-    const flatLat = 14 + (view.lat - 14) * zoomed;
+    const flatScale = this.flatScale(view) * view.zoom;
+    const { lng: flatLng, lat: flatLat } = flatCenter(view);
 
-    const project = (vector, point, lift) => {
+    const project = (vector, point, height) => {
+      const lift = height * steady;
       const depth = vector[0] * sinLng + vector[2] * cosLng;
       let x = vector[0] * cosLng - vector[2] * sinLng;
       let y = vector[1] * cosLat - depth * sinLat;
