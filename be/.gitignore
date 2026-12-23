@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+
+# Environment
+.env
+.env.local
+
+# Logs
+npm-debug.log*
+
+
+
+# Generated Prisma client
+/src/generated/

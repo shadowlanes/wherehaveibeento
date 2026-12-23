@@ -1,0 +1,121 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean
+  image         String?
+  createdAt     DateTime
+  updatedAt     DateTime
+  handle        String?   @unique
+  is_public     Boolean   @default(false)
+  show_flights  Boolean   @default(true)
+  sessions      Session[]
+  accounts      Account[]
+  trips         Trip[]
+  flights       Flight[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Trip {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  country_code String
+  start_date   DateTime @db.Date
+  end_date     DateTime @db.Date
+  places       String?
+  stay_type    String   @default("trip") // "trip" or "stay" (lived there)
+  flights      Flight[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@map("trip")
+}
+
+model Flight {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tripId        String?
+  trip          Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  flight_date   DateTime @db.Date
+  from_airport  String
+  to_airport    String
+  flight_number String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([tripId])
+  @@map("flight")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime
+  updatedAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime
+  updatedAt             DateTime
+
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime?
+  updatedAt  DateTime?
+
+  @@map("verification")
+}
+
+// Old travel history waiting for its owner to sign in. See src/lib/historyImport.ts.
+model PendingImport {
+  id        String    @id @default(uuid())
+  email     String    @unique
+  trips     Json
+  flights   Json
+  claimedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("pending_import")
+}

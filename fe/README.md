@@ -1,0 +1,45 @@
+# Frontend
+
+Vite + React (JSX) single-page app with Tailwind CSS v4 and Shadcn/UI.
+
+## Setup
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+2. Optional: copy `.env.example` to `.env` and set `VITE_API_URL` if the backend isn't at `http://localhost:3001`.
+
+3. Start the dev server on port 8100:
+   ```bash
+   npm run dev
+   ```
+
+## Scripts
+- `npm run dev`: dev server
+- `npm run build` / `npm run preview`: production build into `dist/`, and a local preview of it
+- `npm run lint`: ESLint (`eslint.config.js`)
+- `npm test`: Playwright tests
+
+## Tests
+`npm test` builds the app and drives it in your installed Google Chrome at desktop and phone sizes. The backend is faked in `tests/fakeApi.js`, so no server, database or Google account is needed.
+
+- `npm test -- --ui`: pick tests and watch them run
+- `npm test -- -g "timeline"`: run tests by name
+- `npx playwright show-report`: open the last report, with screenshots of failures
+
+When you change what the app does, update `tests/dashboard.spec.js` or `tests/public.spec.js`. `tests/borders.spec.js` keeps India's borders correct.
+
+## Layout
+- `src/App.jsx`: landing page and Google sign-in; `/u/:handle` opens a public profile
+- `src/components/Dashboard.jsx`: loads and saves the signed-in user's data
+- `src/components/PublicProfile.jsx`: read-only page for visitors
+- `src/components/TravelView.jsx`: globe, country and flight lists, and timeline, shared by both pages
+- `src/components/Globe.jsx`, `src/utils/globeRenderer.js`: the canvas globe and its drawing code
+- `src/components/TripModal.jsx`, `FlightModal.jsx`, `ShareModal.jsx`: forms
+
+## Map and airport data
+`src/data/` holds small files generated from public-domain sources. To rebuild them, follow the instructions at the top of each script:
+- `scripts/build_countries.py`: shrinks 13 MB of Natural Earth borders to about 130 KB. It fails if any part of Kashmir or Aksai Chin falls outside India.
+- `scripts/build_airports.py`: airports with scheduled flights. The app loads this list only when flights are used.

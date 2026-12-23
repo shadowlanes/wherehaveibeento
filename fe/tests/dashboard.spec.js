@@ -1,0 +1,199 @@
+import { expect } from "@playwright/test";
+import { test } from "./fakeApi.js";
+
+const heading = (page) => page.getByRole("heading", { level: 1 });
+const countryRow = (page, name) => page.getByRole("button", { name: new RegExp(`^${name} `) });
+
+test("signed-out visitors see the landing page and can start Google sign-in", async ({ page, api }) => {
+  api.signedIn = false;
+  await page.goto("/");
+  await expect(heading(page)).toContainText("Put every country");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await expect.poll(() => api.requests.find(({ path }) => path === "/auth/sign-in/social")?.body.provider).toBe("google");
+});
+
+test("signing out returns to the landing page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+});
+
+test("the map lists visited countries with exact dates", async ({ page }) => {
+  await page.goto("/");
+  await expect(heading(page)).toHaveText("You’ve been to 4 countries");
+  await expect(page.getByText("Across 3 continents")).toHaveCount(0);
+  await expect(page.getByText("Across 2 continents")).toBeVisible();
+  await expect(countryRow(page, "Georgia")).toContainText("24 Jul to 1 Aug 2024");
+  await expect(countryRow(page, "Thailand")).toContainText("2 visits, last in 2025");
+  await expect(countryRow(page, "India")).toContainText("Lived here, 1988 to 2022");
+});
+
+test("upcoming trips are listed but not counted", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Upcoming, 1 to 9 Oct 2026")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Globe with 4 visited countries highlighted" })).toBeVisible();
+});
+
+test("clicking a country on the globe opens its trips", async ({ page }) => {
+  await page.goto("/");
+  await expect(heading(page)).toContainText("4 countries");
+  const globe = page.getByRole("img", { name: /^Globe/ });
+  const box = await globe.boundingBox();
+  // Where Egypt (30E, 27N) sits on a globe facing 60E, 20N, as globeRenderer.js draws it.
+  const [turn, lat, tilt] = [30 - 60, 27, 20].map((degrees) => (degrees * Math.PI) / 180);
+  const radius = Math.min(box.width, box.height) * 0.45;
+  const x = Math.cos(lat) * Math.sin(turn);
+  const y = Math.sin(lat) * Math.cos(tilt) - Math.cos(lat) * Math.cos(turn) * Math.sin(tilt);
+  await globe.click({ position: { x: box.width / 2 + x * radius, y: box.height / 2 - y * radius } });
+
+  const panel = page.getByRole("complementary", { name: "Egypt" });
+  await expect(panel).toContainText("17 to 25 Nov 2023");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toBeHidden();
+});
+
+test("the timeline filters by year and replays to the present", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^2023, / }).click();
+  await expect(heading(page)).toHaveText("You’ve been to 3 countries");
+  await expect(page.getByText("as of 2023")).toBeVisible();
+  await expect(countryRow(page, "Georgia")).toBeHidden();
+
+  await page.getByRole("button", { name: "Play your travels year by year" }).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(heading(page)).toHaveText("You’ve been to 4 countries", { timeout: 8000 });
+  await expect(page.getByRole("button", { name: "Play your travels year by year" })).toBeVisible({ timeout: 8000 });
+});
+
+test("switching between the globe and the flat map", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Flat map" }).click();
+  await expect(page.getByRole("img", { name: /^Map with 4 visited/ })).toBeVisible();
+  await page.getByRole("button", { name: "Globe" }).click();
+  await expect(page.getByRole("img", { name: /^Globe with 4 visited/ })).toBeVisible();
+});
+
+test("adding a trip with a flight", async ({ page, api }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add trip" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Save trip" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Choose a country from the list.");
+
+  await dialog.getByRole("combobox", { name: "Country" }).fill("ital");
+  await dialog.getByRole("option", { name: "Italy" }).click();
+  await dialog.getByLabel("First day").fill("2026-03-10");
+  await dialog.getByLabel("Last day").fill("2026-03-02");
+  await dialog.getByRole("button", { name: "Save trip" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("The last day is before the first day.");
+  await dialog.getByLabel("Last day").fill("2026-03-18");
+
+  await dialog.getByRole("button", { name: "Add a flight (optional)" }).click();
+  await dialog.getByRole("combobox", { name: "From" }).fill("dxb");
+  await dialog.getByRole("option", { name: /Dubai/ }).first().click();
+  await dialog.getByRole("combobox", { name: "To" }).fill("fco");
+  await dialog.getByRole("combobox", { name: "To" }).press("Enter");
+  await dialog.getByRole("button", { name: "Save trip" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(heading(page)).toHaveText("You’ve been to 5 countries");
+  await expect(countryRow(page, "Italy")).toContainText("10 to 18 Mar 2026");
+  const [trip, flight] = api.requests;
+  expect(trip).toMatchObject({ method: "POST", path: "/trips", body: { country_code: "IT", stay_type: "trip" } });
+  expect(flight).toMatchObject({
+    path: "/flights",
+    body: { tripId: api.trips[0].id, from_airport: "DXB", to_airport: "FCO", flight_date: "2026-03-10" },
+  });
+});
+
+test("editing and deleting a trip", async ({ page, api }) => {
+  await page.goto("/");
+  await countryRow(page, "Georgia").click();
+  const panel = page.getByRole("complementary", { name: "Georgia" });
+  await panel.getByRole("button", { name: /^Edit/ }).click();
+  await page.getByLabel("Places (optional)").fill("Kutaisi");
+  await page.getByRole("button", { name: "Save trip" }).click();
+  await expect(panel).toContainText("Kutaisi");
+
+  await panel.getByRole("button", { name: /^Delete/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(api.trips.some(({ id }) => id === "t1")).toBe(true);
+  await panel.getByRole("button", { name: /^Delete/ }).click();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(heading(page)).toHaveText("You’ve been to 3 countries");
+  expect(api.trips.some(({ id }) => id === "t1")).toBe(false);
+});
+
+test("flights stay hidden until asked for, and can be added and deleted", async ({ page }) => {
+  await page.goto("/");
+  await expect(countryRow(page, "Georgia")).toBeVisible();
+  await expect(page.getByText("Dubai to Tbilisi")).toBeHidden();
+  await page.getByRole("button", { name: "Show flights" }).click();
+  await expect(page.getByText("Dubai to Tbilisi")).toBeVisible();
+  await expect(page.getByText("24 Jul 2024, FZ713")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add flight" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "From" }).fill("LHR");
+  await dialog.getByRole("combobox", { name: "From" }).press("Enter");
+  await dialog.getByRole("combobox", { name: "To" }).fill("LHR");
+  await dialog.getByRole("combobox", { name: "To" }).press("Enter");
+  await dialog.getByRole("button", { name: "Save flight" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("The two airports are the same.");
+  await dialog.getByRole("combobox", { name: "To" }).fill("JFK");
+  await dialog.getByRole("combobox", { name: "To" }).press("Enter");
+  await dialog.getByLabel("Date").fill("2026-01-05");
+  await dialog.getByRole("button", { name: "Save flight" }).click();
+  await expect(page.getByText("London to New York")).toBeVisible();
+
+  await page.getByRole("button", { name: "Delete flight London to New York" }).click();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("London to New York")).toBeHidden();
+});
+
+test("making the profile public", async ({ page, api }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Share" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Your link")).toHaveValue("sam-rivers");
+  await expect(dialog.getByRole("button", { name: "Copy link" })).toBeHidden();
+  await dialog.getByLabel("Public profile").check();
+  await dialog.getByLabel("Your link").fill("taken");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("That link is taken. Try another.");
+  await dialog.getByLabel("Your link").fill("sam");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("link", { name: "See it as a visitor" })).toHaveAttribute("href", /\/u\/sam$/);
+  expect(api.profile).toEqual({ handle: "sam", is_public: true, show_flights: true });
+});
+
+test("a new account is invited to add its first trip", async ({ page, api }) => {
+  api.trips = [];
+  api.flights = [];
+  await page.goto("/");
+  await expect(heading(page)).toHaveText("You’ve been to 0 countries");
+  await page.getByRole("button", { name: "Add your first trip" }).click();
+  await expect(page.getByRole("dialog", { name: "Add a trip" })).toBeVisible();
+});
+
+test("an unreachable server shows an error that can be retried", async ({ page, api }) => {
+  api.offline = true;
+  await page.goto("/");
+  await expect(heading(page)).toHaveText("Your map didn’t load");
+  api.offline = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(heading(page)).toHaveText("You’ve been to 4 countries");
+});
+
+test("nothing is wider than the screen", async ({ page }) => {
+  await page.goto("/");
+  await expect(heading(page)).toContainText("4 countries");
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Add trip" }).click();
+  await page.getByRole("button", { name: "Add a flight (optional)" }).click();
+  await page.getByRole("combobox", { name: "To" }).fill("international");
+  const dialog = page.getByRole("dialog");
+  expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+});
