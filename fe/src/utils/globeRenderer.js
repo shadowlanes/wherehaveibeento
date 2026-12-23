@@ -2,22 +2,25 @@ import { countries, countryByCode, toVector } from "@/utils/countries";
 
 const RAD = Math.PI / 180;
 const HOME = { lng: 60, lat: 20, zoom: 1 };
-const COLORS = { sea: "#F3F3F3", land: "#C9C9C9", ink: "#111111", trip: "#D6000E", tripSide: "#8F0009", staySide: "#5E5E5E" };
+const SPIN = 12; // Degrees a second
+const COLORS = { sea: "#EEEEEE", land: "#C9C9C9", ink: "#111111", trip: "#D6000E", tripSide: "#8F0009", staySide: "#5E5E5E" };
 const PIN_AREA = 1.5; // Countries smaller than this (in square degrees) are drawn as pins.
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 /** Draws the globe (or flat map) on a canvas and eases it between states. */
 export class GlobeRenderer {
-  constructor(canvas) {
+  constructor(canvas, lng = HOME.lng) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     this.motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    this.view = { ...HOME, flat: 0, shift: 0 };
+    this.view = { ...HOME, lng, flat: 0, shift: 0 };
     this.target = { ...this.view };
     this.rise = new Map(); // country code -> how far it is raised
     this.hits = [];
-    this.state = { visited: new Map(), selected: null, flights: [], inset: 0 };
+    this.state = { visited: new Map(), selected: null, flights: [], inset: 0, spin: false };
+    this.held = false; // Being dragged
+    this.onScreen = true;
   }
 
   update(state) {
@@ -66,13 +69,21 @@ export class GlobeRenderer {
   }
 
   start() {
-    if (!this.frame) this.frame = requestAnimationFrame(() => this.step());
+    if (!this.frame) this.frame = requestAnimationFrame((now) => this.step(now));
   }
 
-  step() {
+  step(now) {
     this.frame = null;
     if (!this.width || !this.height) return;
     let moving = false;
+    if (this.state.spin && this.onScreen && !this.held && !this.motion.matches) {
+      // Turns eastwards, like the Earth.
+      this.view.lng -= (SPIN * Math.min(50, now - (this.lastTurn ?? now))) / 1000;
+      this.target.lng = this.view.lng;
+      this.lastTurn = now;
+      this.state.onSpin?.(this.view.lng);
+      moving = true;
+    } else this.lastTurn = null;
     const ease = (from, to, speed, close) => {
       if (this.motion.matches || Math.abs(to - from) < close) return to;
       moving = true;
@@ -147,14 +158,13 @@ export class GlobeRenderer {
       c.arc(cx, cy, radius, 0, Math.PI * 2);
       c.fillStyle = COLORS.sea;
       c.fill();
-      c.lineWidth = 1.5;
-      c.strokeStyle = COLORS.ink;
-      c.stroke();
       c.globalAlpha = 1;
     }
 
+    // `edge` leaves out the parts that run along the horizon, so the globe's rim stays even.
     const outline = (country, lift) => {
       const path = new Path2D();
+      const edge = new Path2D();
       let visible = false;
       for (const shape of country.shapes) {
         const points = shape.vectors.map((vector, i) => project(vector, shape.points[i], lift));
@@ -162,8 +172,14 @@ export class GlobeRenderer {
         visible = true;
         points.forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y)));
         path.closePath();
+        points.forEach((point, i) => {
+          const next = points[(i + 1) % points.length];
+          if (point[2] && next[2]) return;
+          if (i === 0 || (points[i - 1][2] && point[2])) edge.moveTo(point[0], point[1]);
+          edge.lineTo(next[0], next[1]);
+        });
       }
-      return visible ? path : null;
+      return visible ? { path, edge } : null;
     };
 
     c.lineWidth = 0.7;
@@ -171,10 +187,10 @@ export class GlobeRenderer {
     c.fillStyle = COLORS.land;
     for (const country of countries) {
       if (this.rise.has(country.code) || (country.code === "AQ" && view.flat > 0.4)) continue;
-      const path = outline(country, 0);
-      if (path) {
-        c.fill(path);
-        c.stroke(path);
+      const shape = outline(country, 0);
+      if (shape) {
+        c.fill(shape.path);
+        c.stroke(shape.edge);
       }
     }
 
@@ -192,16 +208,16 @@ export class GlobeRenderer {
         c.fillStyle = stay ? COLORS.staySide : COLORS.tripSide;
         for (let i = 0; i < 6; i++) {
           const side = outline(country, (lift * i) / 6);
-          if (side) c.fill(side);
+          if (side) c.fill(side.path);
         }
         const top = outline(country, lift);
         if (!top) continue;
         c.fillStyle = face;
-        c.fill(top);
+        c.fill(top.path);
         c.lineWidth = code === selected ? 2.5 : 0.8;
         c.strokeStyle = code === selected ? (stay ? COLORS.trip : COLORS.ink) : "#FFFFFF";
-        c.stroke(top);
-        this.hits.push([code, top]);
+        c.stroke(top.edge);
+        this.hits.push([code, top.path]);
       }
     }
     if (flights.length) this.drawFlights(project, flights);

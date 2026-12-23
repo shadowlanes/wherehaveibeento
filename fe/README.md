@@ -32,7 +32,8 @@ Vite + React (JSX) single-page app with Tailwind CSS v4 and Shadcn/UI.
 When you change what the app does, update `tests/dashboard.spec.js` or `tests/public.spec.js`. `tests/borders.spec.js` keeps India's borders correct.
 
 ## Layout
-- `src/App.jsx`: landing page and Google sign-in; `/u/:handle` opens a public profile
+- `src/App.jsx`: picks the page; `/u/:handle` opens a public profile
+- `src/components/Landing.jsx`: landing page and Google sign-in, with example trips from `src/data/sampleTrips.js`
 - `src/components/Dashboard.jsx`: loads and saves the signed-in user's data
 - `src/components/PublicProfile.jsx`: read-only page for visitors
 - `src/components/TravelView.jsx`: globe, country and flight lists, and timeline, shared by both pages

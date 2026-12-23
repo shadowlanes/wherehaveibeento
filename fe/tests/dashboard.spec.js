@@ -8,14 +8,14 @@ test("signed-out visitors see the landing page and can start Google sign-in", as
   api.signedIn = false;
   await page.goto("/");
   await expect(heading(page)).toContainText("Put every country");
-  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await page.getByRole("button", { name: "Continue with Google" }).first().click();
   await expect.poll(() => api.requests.find(({ path }) => path === "/auth/sign-in/social")?.body.provider).toBe("google");
 });
 
 test("signing out returns to the landing page", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue with Google" }).first()).toBeVisible();
 });
 
 test("the map lists visited countries with exact dates", async ({ page }) => {

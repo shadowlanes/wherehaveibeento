@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 
-/** Year bars that show new countries. `year` is null for "all years". */
-export function Timeline({ years, year, onYearChange }) {
-  const [playing, setPlaying] = useState(false);
+/** Year bars that show new countries. `year` is null for "all years". `autoPlay` starts it from `year`. */
+export function Timeline({ years, year, onYearChange, autoPlay = false }) {
+  const [playing, setPlaying] = useState(autoPlay);
   const last = years.at(-1).year;
   const current = year ?? last;
   const barsRef = useRef(null);
