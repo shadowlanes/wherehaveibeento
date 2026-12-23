@@ -40,6 +40,7 @@ When you change what the app does, update `tests/dashboard.spec.js` or `tests/pu
   - `DesktopView.jsx`: 1024 pixels and wider
   - `MobileView.jsx`, `Sheet.jsx`, `MobileHeader.jsx`: anything narrower
   - `src/utils/useTravels.js`, `src/components/TravelRows.jsx`: the state and rows both layouts share. Put behaviour here, not in a layout.
+- `src/components/Landmark.jsx`, `src/data/landmarks.js`: the light drawing shown with a selected country. Countries without one simply don't show it; add one in `landmarks.js`.
 - `src/components/Globe.jsx`, `src/utils/globeRenderer.js`: the canvas globe and its drawing code
 - `src/components/TripModal.jsx`, `FlightModal.jsx`, `ShareModal.jsx`: forms
 

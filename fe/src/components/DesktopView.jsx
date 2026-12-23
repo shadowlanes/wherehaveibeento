@@ -2,8 +2,10 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CountryIcon } from "@/components/CountryIcon";
 import { Globe } from "@/components/Globe";
+import { Landmark } from "@/components/Landmark";
 import { Timeline } from "@/components/Timeline";
 import { CountryTrips, TravelList } from "@/components/TravelRows";
+import { landmarks } from "@/data/landmarks";
 
 /** The list beside the map, with the timeline below both. */
 export function DesktopView({ travels, canShowFlights, actions }) {
@@ -78,7 +80,15 @@ function CountryPanel({ entry, actions, onClose }) {
           <X className="h-5 w-5" />
         </button>
       </div>
-      <CountryIcon code={country.code} stay={stay} className="h-36 w-36 mx-auto my-4" />
+      {landmarks[country.code] ? (
+        // The landmark stands on the line above the first trip.
+        <div className="mt-4 -mb-3 flex items-end justify-between gap-3">
+          <CountryIcon code={country.code} stay={stay} className="h-24 w-24 mb-3" />
+          <Landmark code={country.code} className="w-[180px]" />
+        </div>
+      ) : (
+        <CountryIcon code={country.code} stay={stay} className="h-36 w-36 mx-auto my-4" />
+      )}
       <CountryTrips entry={entry} actions={actions} />
     </aside>
   );
