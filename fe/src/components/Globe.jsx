@@ -14,10 +14,11 @@ const FADE = {
  * With `spin` the globe turns by itself, starting from longitude `from`, and reports its
  * longitude to `onSpin`. It stays still for people who prefer reduced motion.
  *
- * With `zoomable` it can be zoomed with buttons, the mouse wheel or a pinch. The buttons are
- * placed in the nearest positioned parent.
+ * With `zoomable` it can be zoomed with buttons, the mouse wheel or a pinch. `zoomClassName`
+ * places the buttons in the nearest positioned parent. Set `fillsScreen` where the page can't
+ * scroll, so that swiping up or down turns the globe too.
  */
-export function Globe({ visited, selected = null, flights, flat = false, inset = 0, spin = false, from, onSpin, onPick, zoomable = false, className }) {
+export function Globe({ visited, selected = null, flights, flat = false, inset = 0, spin = false, from, onSpin, onPick, zoomable = false, zoomClassName, fillsScreen = false, className }) {
   const canvasRef = useRef(null);
   const globeRef = useRef(null);
   const dragRef = useRef(null);
@@ -140,14 +141,14 @@ export function Globe({ visited, selected = null, flights, flat = false, inset =
         aria-label={`${flat ? "Map" : "Globe"} with ${visited.size} visited countries highlighted`}
         className={className}
         // Swiping up or down scrolls the page, until zooming in makes it move the map.
-        style={{ ...FADE, cursor: restCursor, touchAction: zoom > 1 && zoomable ? "none" : "pan-y" }}
+        style={{ ...FADE, cursor: restCursor, touchAction: fillsScreen || (zoom > 1 && zoomable) ? "none" : "pan-y" }}
         onPointerDown={handleDown}
         onPointerMove={handleMove}
         onPointerUp={handleUp}
         onPointerCancel={release}
       />
       {zoomable && (
-        <div role="group" aria-label="Zoom" className="absolute left-0 top-4 lg:top-auto lg:bottom-0 flex flex-col">
+        <div role="group" aria-label="Zoom" className={`absolute flex flex-col ${zoomClassName}`}>
           <Button variant="outline" size="icon" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => globeRef.current.zoomBy(1.6)}>
             <Plus />
           </Button>

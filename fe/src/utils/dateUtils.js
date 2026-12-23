@@ -30,3 +30,6 @@ export function formatTrip(trip) {
   const [from, to] = [yearOf(trip.start), yearOf(trip.end)];
   return from === to ? `Lived here in ${from}` : `Lived here, ${from} to ${to}`;
 }
+
+/** The day or month the latest of these trips ended. */
+export const latestVisit = (trips) => trips.reduce((last, trip) => (trip.end > last ? trip.end : last), "");

@@ -64,6 +64,8 @@ export class GlobeRenderer {
     this.canvas.height = Math.round(this.height * ratio);
     this.ratio = ratio;
     this.fitInset();
+    // Resizing clears the canvas. Draw at once, so it doesn't flicker.
+    if (this.width && this.height) this.draw();
     this.start();
   }
 
