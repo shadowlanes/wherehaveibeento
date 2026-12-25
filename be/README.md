@@ -16,6 +16,7 @@ Express + TypeScript API with Prisma (PostgreSQL) and Better Auth (Google sign-i
    | `DATABASE_URL` | PostgreSQL connection string (database `travelog_db`) |
    | `PORT` | Port to listen on (default 3001) |
    | `FRONTEND_URL` | Frontend origin, used for CORS and as a trusted auth origin |
+   | `LOG_LEVEL` | Least severe log level to write: `debug`, `info` (default), `warn` or `error` |
    | `BETTER_AUTH_URL` | Public URL of this backend, used for the OAuth callback |
    | `BETTER_AUTH_SECRET` | Secret used to sign sessions |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials |
@@ -60,6 +61,18 @@ All routes are in `src/index.ts`. Routes marked 🔒 need a signed-in session, r
 | GET | `/api/public/:handle` | Read-only public profile |
 
 Dates are `YYYY-MM-DD`. The public endpoint sends only `YYYY-MM`, leaves out upcoming travel, and returns the same 404 for private and unknown handles.
+
+## Logging
+The server writes one JSON object per line to stdout with [Pino](https://getpino.io), so Docker, Coolify and Dozzle can filter by `level`.
+
+- `info`: requests that succeeded, except health checks
+- `warn`: requests answered with 4xx, with the `reason` for invalid input, and lost database connections
+- `error`: requests answered with 5xx, with the error and stack in `err`, and Better Auth errors
+- `fatal`: a crash, just before the process exits
+
+Use `logger` from `src/lib/logger.ts` instead of `console`, and pass errors as `logger.error({ err }, "message")`. Never log emails, travel dates, request bodies, ids or query strings. For readable logs while developing, run `npm run dev | npx pino-pretty`.
+
+Prisma's migration output at startup and the `import-history` command print plain text.
 
 ## Versions
 Dependencies are on their latest major version, except Prisma. Better Auth's Prisma adapter doesn't support Prisma 8 yet, so Prisma stays on 7.

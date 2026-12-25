@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { logger, withoutQuery } from "./logger";
 import { prisma } from "./prisma";
 import { claimPendingImport } from "./historyImport";
 
@@ -19,6 +20,15 @@ export const auth = betterAuth({
         "http://localhost:8100",
         `${process.env.FRONTEND_URL}`,
     ],
+    // Unexpected errors go to Express's error handler. Better Auth would print them as plain text.
+    onAPIError: { throw: true },
+    logger: {
+        // Only errors are taken from the extra arguments, as the rest can hold account details.
+        log: (level, message, ...args) => {
+            const err = args.map((arg) => arg?.error ?? arg).find((arg) => arg instanceof Error);
+            logger[level]({ source: "better-auth", err }, withoutQuery(message) || "Better Auth error");
+        },
+    },
     databaseHooks: {
         session: {
             create: {
@@ -27,7 +37,7 @@ export const auth = betterAuth({
                     try {
                         await claimPendingImport(session.userId);
                     } catch (error) {
-                        console.error("Could not import travel history:", error);
+                        logger.error({ err: error }, "Could not import travel history");
                     }
                 },
             },
