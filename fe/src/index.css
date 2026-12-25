@@ -2,8 +2,8 @@
 @plugin "tailwindcss-animate";
 
 @theme inline {
-    --font-sans: Inter, sans-serif;
-    --font-display: 'Inter Tight', Inter, sans-serif;
+    --font-sans: 'Inter Variable', sans-serif;
+    --font-display: 'Inter Tight Variable', 'Inter Variable', sans-serif;
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -56,7 +56,7 @@
 
     body {
         @apply bg-background text-foreground antialiased;
-        font-family: 'Inter', sans-serif;
+        font-family: 'Inter Variable', sans-serif;
     }
 
     button:not(:disabled) {
