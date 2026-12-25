@@ -6,7 +6,7 @@ const FLAT = { lng: 8, lat: 14, width: 350, height: 150 }; // The flat map's mid
 const CLOSE = 1.6; // Zoom when a country is selected
 export const MAX_ZOOM = CLOSE ** 4;
 const SPIN = 12; // Degrees a second
-const COLORS = { sea: "#EEEEEE", land: "#C9C9C9", ink: "#111111", trip: "#D6000E", tripSide: "#8F0009", staySide: "#5E5E5E" };
+const COLORS = { sea: "#EEEEEE", land: "#C9C9C9", ink: "#111111", trip: "#D6000E", tripSide: "#8F0009", stay: "#1A365D", staySide: "#0F2340" };
 const PIN_AREA = 1.5; // Countries smaller than this (in square degrees) are drawn as pins.
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -269,7 +269,7 @@ export class GlobeRenderer {
       const [code, height] = entry;
       const country = countryByCode.get(code);
       const stay = visited.get(code) === "stay";
-      const face = stay ? COLORS.ink : COLORS.trip;
+      const face = stay ? COLORS.stay : COLORS.trip;
       if (isPin(entry)) this.drawPin(project, country, height, face, code === selected);
       else {
         const lift = 0.018 * height;

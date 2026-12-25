@@ -53,7 +53,7 @@ export function Landing() {
             <h2 className={H2}>All it needs is a country and two dates</h2>
             <p className={LEDE}>
               Pick a country, then your first and last day. Add the places you stopped at if you want to remember them, or mark
-              a country as somewhere you’ve lived and it turns black instead of red.
+              a country as somewhere you’ve lived and it turns navy instead of red.
             </p>
             <p className={LEDE}>Flights are optional. Add them by city or airport code, and show or hide them on the map.</p>
           </div>
