@@ -11,6 +11,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     channel: "chrome", // Uses the installed Chrome, so there is no browser to download
+    serviceWorkers: "block", // It could answer before the fake API does. Only pwa.spec.js allows it.
     contextOptions: { reducedMotion: "reduce" }, // The globe jumps straight to its final position
     screenshot: "only-on-failure",
     trace: "retain-on-failure",

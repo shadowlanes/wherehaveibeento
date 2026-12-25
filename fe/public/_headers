@@ -1,0 +1,3 @@
+# Browsers must always check for a new service worker, or installed apps stay on an old version.
+/sw.js
+  Cache-Control: no-cache

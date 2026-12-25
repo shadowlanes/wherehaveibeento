@@ -38,7 +38,6 @@ export const test = base.extend({
     async ({ page }, use) => {
       const api = startingData();
       await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
-      await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
       await page.route(/\/api\//, async (route) => {
         const request = route.request();
         const headers = {

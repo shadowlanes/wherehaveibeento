@@ -8,9 +8,12 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "icons": "node scripts/build_icons.js",
     "test": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/inter-tight": "^6.0.0",
     "@radix-ui/react-dialog": "^1.3.6",
     "@radix-ui/react-label": "^2.1.21",
     "@radix-ui/react-slot": "^1.5.4",
@@ -37,6 +40,7 @@
     "knip": "^6.57.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

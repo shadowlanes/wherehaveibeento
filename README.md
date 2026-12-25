@@ -6,6 +6,7 @@ Track the countries you've been to and the flights you've taken, see them on a g
 - **Trips**: country, first and last day, and optional places and flights.
 - **Flights**: a secondary layer, hidden until you switch it on.
 - **Sharing**: profiles are private by default. A public profile lives at `/u/your-handle`. Visitors can't edit, and see months instead of exact dates.
+- **App**: installable on a phone. On Android, use Chrome's Install option; on an iPhone, use Share > Add to Home Screen. Seeing your map needs a connection.
 
 ## Stack
 - **Backend (`be/`)**: Express, TypeScript, Prisma (PostgreSQL), Better Auth with Google sign-in.
@@ -51,6 +52,7 @@ GOOGLE_CLIENT_SECRET=...
 
 - In Google Cloud Console, add `https://api.travelog.shadowlanes.com/api/auth/callback/google` as an authorized redirect URI.
 - Unknown paths must serve `index.html`, or `/u/...` links return 404. `fe/public/_redirects` does this on Cloudflare Pages. On a Coolify static site, turn on the single-page app option.
+- `/sw.js` must be served with `Cache-Control: no-cache`, so installed apps update promptly. `fe/public/_headers` does this on Cloudflare Pages.
 - Migrations run each time the backend container starts.
 
 ## Importing old travel history
