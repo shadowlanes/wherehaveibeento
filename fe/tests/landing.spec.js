@@ -21,7 +21,7 @@ test("reduced motion shows the finished globe, standing still", async ({ page })
 });
 
 test("the globe has no dark outline", async ({ page }) => {
-  await page.goto("/u/sam"); // Only red countries, so nothing on the globe should be black
+  await page.goto("/u/sam"); // Only red countries, so nothing on the globe should be dark
   await expect(globe(page)).toHaveAccessibleName(/2 visited/);
   const darkPixels = () =>
     globe(page).evaluate((canvas) => {

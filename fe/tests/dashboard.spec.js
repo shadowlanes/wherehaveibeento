@@ -27,6 +27,7 @@ test("the map lists visited countries with exact dates", async ({ page }) => {
   await expect(countryRow(page, "Georgia")).toContainText("24 Jul to 1 Aug 2024");
   await expect(countryRow(page, "Thailand")).toContainText("2 visits, last in 2025");
   await expect(countryRow(page, "India")).toContainText("Lived here, 1988 to 2022");
+  await expect(countryRow(page, "India").locator("svg").first()).toHaveCSS("color", "rgb(26, 54, 93)");
 });
 
 test("upcoming trips are listed but not counted", async ({ page }) => {

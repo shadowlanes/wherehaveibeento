@@ -19,6 +19,7 @@
     --color-accent-foreground: var(--accent-foreground);
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
+    --color-lived: var(--lived);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
     --radius-sm: 0px;
@@ -27,7 +28,7 @@
 }
 
 :root {
-    /* Railway: white, black, signal red */
+    /* Railway: white, black, signal red, plus navy for places lived in */
     --background: #FFFFFF;
     --foreground: #111111;
     --card: #FFFFFF;
@@ -40,6 +41,7 @@
     --muted-foreground: #5E5E5E;
     --accent: #F2F2F2;
     --accent-foreground: #111111;
+    --lived: #1A365D;
     --destructive: #D6000E;
     --destructive-foreground: #FFFFFF;
     --border: #111111;
