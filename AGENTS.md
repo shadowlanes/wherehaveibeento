@@ -13,6 +13,7 @@ The structure, environment variable names and Dockerfile mirror the sibling proj
 - **Privacy**: `/api/public/:handle` must never send exact dates, upcoming travel, emails, names or record ids. Every other data route must filter by the signed-in user's id. `be/test/api.test.mjs` checks this.
 - **Offline**: the service worker caches only the app's own files, never API responses, which hold exact dates and upcoming travel. `fe/tests/pwa.spec.js` checks this.
 - **Borders**: the map must show India's official boundaries, including Pakistan-occupied Kashmir and Aksai Chin. `fe/tests/borders.spec.js` checks this. Don't swap the border source.
+- **Logging**: the backend logs with `logger` from `be/src/lib/logger.ts`, not `console`. Never log emails, travel dates, request bodies, ids or query strings. `be/test/api.test.mjs` checks this.
 - **Emails**: never commit anyone's email address. The history import takes it as an argument.
 - **Legacy data**: keep every file in `be/data/legacy/`. Some still have to be imported.
 - **Naming**: data fields use `snake_case` (`country_code`, `start_date`); ids and timestamps use `camelCase` (`userId`, `createdAt`).

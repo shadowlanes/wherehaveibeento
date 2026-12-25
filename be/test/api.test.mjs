@@ -16,6 +16,8 @@ const env = { ...process.env, PORT, BETTER_AUTH_URL: `http://localhost:${PORT}`,
 const { prisma } = prismaModule;
 const run = crypto.randomBytes(4).toString("hex");
 let server;
+let serverLog = "";
+const parseLog = (text) => text.trim().split("\n").map((line) => JSON.parse(line)); // throws on a line that is not JSON
 
 async function makeUser(name, emailVerified = true) {
     const now = new Date();
@@ -26,7 +28,7 @@ async function makeUser(name, emailVerified = true) {
     const signature = crypto.createHmac("sha256", env.BETTER_AUTH_SECRET).update(token).digest("base64");
     const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${signature}`)}`;
     return {
-        id, email: `${id}@example.com`,
+        id, cookie, email: `${id}@example.com`,
         call: async (method, path, body) => {
             const res = await fetch(API + path, { method, headers: { cookie, "content-type": "application/json" }, body: body && JSON.stringify(body) });
             return { status: res.status, body: res.status === 204 ? null : await res.json() };
@@ -40,7 +42,8 @@ const TRIP = { country_code: "GE", start_date: "2024-07-24", end_date: "2024-08-
 const FLIGHT = { flight_date: "2024-07-24", from_airport: "DXB", to_airport: "TBS", flight_number: "fz713" };
 
 before(async () => {
-    server = spawn("node", ["dist/index.js"], { env, stdio: ["ignore", "ignore", "inherit"] });
+    server = spawn("node", ["dist/index.js"], { env, stdio: ["ignore", "pipe", "inherit"] });
+    server.stdout.on("data", (chunk) => { serverLog += chunk; });
     for (let i = 0; i < 100; i++) {
         try { if ((await fetch(`${API}/health`)).ok) return; } catch { /* not up yet */ }
         await new Promise((resolve) => setTimeout(resolve, 100));
@@ -167,4 +170,65 @@ test("a new Google sign-in receives waiting history", async () => {
     assert.ok(!countries.has("BH"), "easita has not been to Bahrain");
     assert.equal(user.is_public, false);
     await prisma.user.delete({ where: { id: user.id } });
+});
+
+test("requests are logged as JSON, with a level and no private data", async () => {
+    const user = await makeUser("logs");
+    const trip = (await user.call("POST", "/trips", { ...TRIP, places: "Secretville" })).body;
+    await user.call("PUT", `/trips/${trip.id}`, { ...TRIP, country_code: "ZZ" });
+    await visitor("/auth/ok?code=oauth-secret");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const lines = parseLog(serverLog);
+    assert.ok(lines.some((line) => line.level === "info" && line.msg === "POST /api/trips 201"));
+    assert.ok(lines.some((line) => line.level === "warn" && line.msg === "PUT /api/trips/:id 400" && line.reason === "country_code must be a known country"));
+    assert.ok(lines.some((line) => line.path === "/api/auth/ok"));
+    assert.ok(!lines.some((line) => line.path === "/api/health"));
+    for (const secret of [user.id, trip.id, TRIP.start_date, "Secretville", "oauth-secret"]) {
+        assert.ok(!serverLog.includes(secret), `${secret} was logged`);
+    }
+});
+
+test("server errors are logged with their cause", async () => {
+    const port = "3912";
+    const broken = spawn("node", ["dist/index.js"], { env: { ...env, PORT: port, DATABASE_URL: "postgresql://x:db-password@127.0.0.1:1/x" }, stdio: ["ignore", "pipe", "pipe"] });
+    let log = "";
+    for (const stream of [broken.stdout, broken.stderr]) stream.on("data", (chunk) => { log += chunk; });
+    try {
+        for (let i = 0; i < 100 && !log.includes("Server running"); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.equal((await fetch(`http://localhost:${port}/api/public/someone`)).status, 500);
+        assert.equal((await fetch(`http://localhost:${port}/api/trips`, { headers: { cookie: (await makeUser("broken")).cookie } })).status, 500);
+        assert.equal((await fetch(`http://localhost:${port}/api/auth/sign-in/social`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"provider":"google"}' })).status, 500);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    } finally {
+        broken.kill();
+    }
+    const lines = parseLog(log);
+    const failed = lines.find((line) => line.msg === "GET /api/public/:handle 500");
+    assert.equal(failed.level, "error");
+    assert.ok(failed.err.message && failed.err.stack);
+    assert.ok(lines.some((line) => line.level === "error" && line.source === "better-auth"));
+    assert.ok(lines.find((line) => line.msg === "POST /api/auth/sign-in/social 500").err.stack);
+    assert.ok(!log.includes("db-password") && !log.includes("someone"));
+});
+
+test("a crash is logged before the server exits", () => {
+    const second = spawnSync("node", ["dist/index.js"], { env, encoding: "utf8", timeout: 10_000 }); // the port is taken
+    assert.equal(second.status, 1);
+    const crash = parseLog(second.stdout).at(-1);
+    assert.equal(crash.level, "fatal");
+    assert.equal(crash.err.code, "EADDRINUSE");
+});
+
+test("logged database errors leave out the query's values", () => {
+    const script = `const { prisma } = require("./dist/lib/prisma"); const { logger } = require("./dist/lib/logger"); (async () => {
+        const data = { country_code: "GE", start_date: new Date("2024-07-24"), end_date: new Date("2024-08-01"), stay_type: "trip", places: "Secretville", userId: "secret-user" };
+        await prisma.trip.create({ data }).catch((err) => logger.error({ err }, "constraint"));
+        await prisma.trip.create({ data: { ...data, country_code: 5 } }).catch((err) => logger.error({ err }, "validation"));
+        await prisma.$disconnect(); })()`;
+    const { stdout, stderr } = spawnSync("node", ["-e", script], { env, encoding: "utf8" });
+    assert.deepEqual(parseLog(stdout).map((line) => line.msg), ["constraint", "validation"], stderr);
+    assert.match(parseLog(stdout)[0].err.message, /^Foreign key constraint violated/);
+    assert.match(parseLog(stdout)[1].err.message, /^Argument `country_code`/);
+    assert.doesNotMatch(stdout, /2024-0|Secretville|secret-user/);
 });

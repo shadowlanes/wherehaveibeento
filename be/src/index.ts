@@ -5,11 +5,20 @@ import cors from "cors";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { Prisma, type Flight, type Trip } from "./generated/prisma/client";
 import { auth } from "./lib/auth";
+import { logger, logRequests } from "./lib/logger";
 import { prisma } from "./lib/prisma";
 import { asBody, parseFlight, parseProfile, parseTrip, toDay, ValidationError } from "./lib/validation";
 
+// Log a crash as one JSON line, then exit so the container restarts.
+process.on("uncaughtException", (error) => {
+    logger.fatal({ err: error }, "Server crashed");
+    process.exit(1);
+});
+
 const app = express();
 const port = Number(process.env.PORT) || 3001;
+
+app.use(logRequests);
 
 app.use(cors({
     origin: process.env.FRONTEND_URL || "http://localhost:8100",
@@ -195,15 +204,18 @@ app.get("/api/public/:handle", async (req: Req, res) => {
 
 app.use(((error, req, res, next) => {
     if (error instanceof ValidationError) {
+        res.locals.reason = error.message;
         return res.status(400).json({ error: error.message });
     }
     if (error?.type === "entity.parse.failed") {
+        res.locals.reason = "Request body is not valid JSON";
         return res.status(400).json({ error: "Request body is not valid JSON" });
     }
-    console.error(error);
+    res.locals.err = error; // logged with the request
     res.status(500).json({ error: "Internal server error" });
 }) as express.ErrorRequestHandler);
 
-app.listen(port, "0.0.0.0", () => {
-    console.log(`Server running at http://0.0.0.0:${port}`);
+app.listen(port, "0.0.0.0", (error) => {
+    if (error) throw error;
+    logger.info({ port }, "Server running");
 });
